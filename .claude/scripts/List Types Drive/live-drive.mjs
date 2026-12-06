@@ -266,7 +266,7 @@ async function group2(cdp) {
   await keys('C-1', 'Shift-Tab outdents a number and recounts', '1. a\n\t1. b\n2. c', '\t1. b', SHIFT_TAB, '1. a\n2. b\n3. c')
   await keys('C-1', 'Tab holds at the nesting cap', '- a\n\t- b\n\t\t- c\n\t\t\t- d', '- d', TAB, '- a\n\t- b\n\t\t- c\n\t\t\t- d')
   await keys('C-1', 'Backspace clears an empty item', '- a\n- ', '- a\n- ', BACKSPACE, '- a\n')
-  await keys('C-1', 'Backspace on a nested empty item keeps its indent', '- a\n\t- ', '\t- ', BACKSPACE, '- a\n\t')
+  await keys('C-1', 'Backspace on a nested empty item steps out a level', '- a\n\t- ', '\t- ', BACKSPACE, '- a\n- ')
   await keys('C-1', 'Backspace inside a marker takes the marker', '12. a', '12', BACKSPACE, 'a')
   await keys('C-1', "Delete at an item's end joins raw, since no glyph hides the marker", '- a\n- b', '- a', DELETE, '- a- b')
 

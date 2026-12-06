@@ -157,6 +157,16 @@ describe('the list vocabulary inside a table cell', () => {
     expect(cellSource()).toBe('- a\n')
   })
 
+  it('Backspace steps a nested item out a level', async () => {
+    await mountEditor({ initialBody: table('- a') })
+    await enterCell()
+    await press('Enter')
+    await press('Tab')
+    expect(cellSource()).toBe('- a\n\t- ')
+    await press('Backspace')
+    expect(cellSource()).toBe('- a\n- ')
+  })
+
   it('Shift-Backspace strips the whole marker, as Backspace does', async () => {
     await mountEditor({ initialBody: table('1. a') })
     await enterCell()

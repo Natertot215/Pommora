@@ -180,8 +180,33 @@ describe('smart backspace (whole marker, all markers)', () => {
     expect(at('> 1. item', 4)).toBe('> item')
     expect(at('> - item', 2)).toBe('- item')
     expect(smartBackspace(scanDoc('> [!note] x\n> - item'), 14, 14)).toBeNull()
-    expect(at('para\n\n\t- b', 9)).toBe('para\n\nb')
     expect(smartBackspace(scanDoc('## x'), 1, 1)).toBeNull()
+  })
+  it('steps an indented item out a level, wearing the marker of the list it joins', () => {
+    const at = (doc: string, pos = doc.length): string =>
+      apply(doc, smartBackspace(scanDoc(doc), pos, pos)!)
+    expect(at('- Black Primer\n\t- [ ] Missiles\n\t- [ ] ')).toBe(
+      '- Black Primer\n\t- [ ] Missiles\n- ',
+    )
+    const worded = '- [x] a\n\t- kid'
+    expect(at(worded, worded.indexOf('kid'))).toBe('- [x] a\n- [ ] kid')
+    expect(at(worded, worded.indexOf('\t') + 2)).toBe('- [x] a\n- [ ] kid')
+    const deep = '- a\n\t- b\n\t\t- c'
+    expect(at(deep, deep.indexOf('c'))).toBe('- a\n\t- b\n\t- c')
+    expect(at('para\n\n\t- b', 9)).toBe('para\n\n- b')
+    expect(at('para\n\n- b', 8)).toBe('para\n\nb')
+  })
+  it('steps out from a caret anywhere on the marker, resting it at the item\u2019s words', () => {
+    const run = '1. a\n\t1. b\n2. c'
+    const edge = run.indexOf('\t') + 1
+    expect(apply(run, smartBackspace(scanDoc(run), edge, edge)!)).toBe('1. a\n2. b\n3. c')
+    const doc = '- a\n\t- b'
+    for (const pos of [5, 6, 7]) {
+      const e = smartBackspace(scanDoc(doc), pos, pos)!
+      expect(apply(doc, e)).toBe('- a\n- b')
+      expect(e.selection).toBe('- a\n- '.length)
+    }
+    expect(smartBackspace(scanDoc('- a\n- b'), 4, 4)).toBeNull()
   })
   it('only fires at content-start, not mid-content', () => {
     expect(smartBackspace(scanDoc('- abc'), 4, 4)).toBeNull()
@@ -1137,15 +1162,15 @@ describe('nested list behavior inside a callout', () => {
       callout('> \t- item'),
     )
   })
-  it('backspace deletes the inner marker (de-lists) but keeps the box', () => {
+  it('backspace deletes the inner marker (de-lists), stepping an indented item out first, and keeps the box', () => {
     const doc = callout('> - x')
     const contentStart = doc.length - 1
     expect(apply(doc, smartBackspace(scanDoc(doc), contentStart, contentStart)!)).toBe(
       callout('> x'),
     )
     for (const [body, after] of [
-      ['> \t- x', '> x'],
-      ['> - p\n> \t- x', '> - p\n> \tx'],
+      ['> \t- x', '> - x'],
+      ['> - p\n> \t- x', '> - p\n> - x'],
     ]) {
       const nested = callout(body)
       const x = nested.length - 1

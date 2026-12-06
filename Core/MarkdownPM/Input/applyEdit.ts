@@ -23,7 +23,7 @@ export function applyEdit(
     changes,
     selection,
     scrollIntoView: opts.scrollIntoView,
-    userEvent: opts.userEvent ?? editEvent(edit),
+    userEvent: editEvent(edit, opts.userEvent),
   })
   return true
 }

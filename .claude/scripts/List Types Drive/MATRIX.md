@@ -79,7 +79,7 @@ Every key and typed row is one stroke at a caret, asserted against the text it w
 | `> x` | ` ```md ` | Enter | a plain line | C-1 |
 | `- a` | ` ```md ` | Shift-Enter | a plain line | C-1 |
 | Bullets and numbers | ` ```md ` | Tab, Shift-Tab | nest and outdent, numbers recounting; the cap holds | C-1 |
-| An empty item, a nested one, `12\|. a` | ` ```md ` | Backspace | clears; keeps its indent; takes the marker | C-1 |
+| An empty item, a nested one, `12\|. a` | ` ```md ` | Backspace | clears; steps out a level; takes the marker | C-1 |
 | `- a\|` over `- b` | ` ```md ` | Delete | joins raw | C-1 |
 | A whole line | ` ```md ` | select, Backspace | the run closes up | C-1 |
 | `- a`, `- b` | ` ```md ` | each other type by Lists ▸ | the list switches, Bulleted checked, ⌘Z back | C-1 |

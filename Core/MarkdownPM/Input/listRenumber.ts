@@ -5,7 +5,7 @@ import { moveHolds, renumberRuns } from '../Engine/listModel'
 import { lineIndexAt, type TextEdit } from '../Engine/markdownCode'
 import { isSequenced, type MarkdownScope } from '../Engine/detect'
 
-/** The user event of an edit that writes list markers: Enter continuing a list, Tab and Shift+Tab, and every list-type pick. */
+/** The user event of an edit that writes list markers: Enter continuing a list, Tab and Shift+Tab, a Backspace stepping an item out, and every list-type pick. */
 const RELIST = 'input.list'
 
 /** The edits where a change touching any numbered line reshapes its list: list writes, and indenting or dedenting lines. */
@@ -13,7 +13,8 @@ const RESHAPING = [RELIST, 'input.indent', 'delete.dedent']
 /** The edits that recount where a change takes or brings a line break, or turns a line numbered or plain. */
 const RECOUNTING = ['delete', 'input.paste', 'input.copyline', 'move']
 
-export const editEvent = (edit: { relist?: boolean }): string => (edit.relist ? RELIST : 'input')
+export const editEvent = (edit: { relist?: boolean }, plain = 'input'): string =>
+  edit.relist ? RELIST : plain
 
 const numbered = (s: DocScan, pos: number): boolean => {
   const lm = s.markers[lineIndexAt(s, pos)]

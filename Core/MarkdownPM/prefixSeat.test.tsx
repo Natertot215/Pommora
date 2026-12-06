@@ -231,4 +231,14 @@ describe('Backspace on a page', () => {
       'delete',
     ])
   })
+  it('an indented item steps out as a list write, so the run it joins counts on', async () => {
+    const doc = '1. a\n\t- [ ] b\n2. c'
+    const view = await open(doc, doc.indexOf('b'))
+    const dispatch = vi.spyOn(view, 'dispatch')
+    await press(view, 'Backspace')
+    expect(view.state.doc.toString()).toBe('1. a\n2. b\n3. c')
+    expect(dispatch.mock.calls.map(([spec]) => (spec as TransactionSpec).userEvent)).toEqual([
+      'input.list',
+    ])
+  })
 })

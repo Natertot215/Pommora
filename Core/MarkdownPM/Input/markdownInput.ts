@@ -195,7 +195,7 @@ const onForwardDelete = (view: EditorView): boolean => {
   return true
 }
 
-/** Every surface's Backspace: a page first holds an embedded tile and cascades a footnote's removal, then a marker or an empty pair goes as a delete of its own. */
+/** Every surface's Backspace: a page first holds an embedded tile and cascades a footnote's removal, then a marker or an empty pair goes as a delete of its own, and an indented item steps out a level as a list write. */
 export const smartDelete = (view: EditorView): boolean => {
   const s = view.state.selection.main
   const scan = docScan(view.state)

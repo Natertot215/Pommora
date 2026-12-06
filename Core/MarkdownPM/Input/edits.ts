@@ -43,7 +43,7 @@ import {
   readsLists,
   readsListsIn,
 } from '../Engine/detect'
-import { continuedMarker, joinedMarker, ownersOf, siblingBeside } from '../Engine/listModel'
+import { continuedMarker, joinedMarker, siblingBeside } from '../Engine/listModel'
 import { tokenize } from '../Engine/tokens'
 import { isPaint } from '../Engine/paints'
 
@@ -182,31 +182,31 @@ export function indentListOnTab(scan: DocScan, selStart: number, selEnd: number)
   return relevel(scan, at, selStart, 0, '\t')
 }
 
+/** An item stepping out a level: its indent gives up a tab, or up to two spaces. */
+function outdent(scan: DocScan, at: ListLine, selStart: number): Edit | null {
+  const width = /^(?:\t| {1,2})/.exec(at.line.slice(at.pfx.length))?.[0].length
+  return width === undefined ? null : relevel(scan, at, selStart, width, '')
+}
+
 export function outdentListOnShiftTab(
   scan: DocScan,
   selStart: number,
   selEnd: number,
 ): Edit | null {
   const at = listLineAt(scan, selStart, selEnd)
-  if (at === null) return null
-  const width = /^(?:\t| {1,2})/.exec(at.line.slice(at.pfx.length))?.[0].length
-  return width === undefined ? null : relevel(scan, at, selStart, width, '')
+  return at && outdent(scan, at, selStart)
 }
 
-/** Where a Backspace takes the list marker of line `k`, behind its `pfx`-long prefix: the marker is one unit, so a caret anywhere past its first character takes all of it rather than leaving a stray space or half a box, and the line keeps its indent only where an item above owns it, as that item's continuation. */
-function takeMarker(
-  scan: DocScan,
-  k: number,
-  pfx: number,
-  lm: ListMarker,
-  selStart: number,
-): Edit | null {
-  const ls = scan.lineStarts[k]
-  const from = ls + lm.markerStart
-  const to = ls + lm.contentStart
-  if (selStart <= from || selStart > to) return null
-  const cut = ownersOf(scan, k, scan.fences[k]?.from).some((o) => o.k !== k) ? from : ls + pfx
-  return { from: cut, to, insert: '', selection: cut }
+/** What a Backspace takes of an item's marker, the marker being one unit. An indented item steps out a level from a caret anywhere on its marker, as Shift+Tab moves it, and the caret rests at its words; an outermost one loses its marker to a caret past its first character, leaving no stray space or half a box. */
+function takeMarker(scan: DocScan, at: ListLine, selStart: number): Edit | null {
+  const { ls, pfx, lm } = at
+  const start = ls + lm.markerStart
+  const end = ls + lm.contentStart
+  if (selStart < start || selStart > end) return null
+  if (lm.level > 0) return outdent(scan, at, end)
+  if (selStart === start) return null
+  const from = ls + pfx.length
+  return { from, to: end, insert: '', selection: from }
 }
 
 /** A diff line's margin takes only a sign, which replaces the one the line wears; the same sign again changes nothing. */
@@ -235,7 +235,7 @@ export function smartBackspace(scan: DocScan, selStart: number, selEnd: number):
 
   const pfx = leadOf(scan, k)
   const lm = scan.markers[k]
-  const taken = lm && takeMarker(scan, k, pfx.length, lm, selStart)
+  const taken = lm && takeMarker(scan, { k, ls, line, pfx, lm }, selStart)
   if (taken) return taken
   // A fence holds literal text past its own list, so collapsing a prefix there would eat characters the author typed as content.
   if (scan.scope !== 'page' || inCodeAt(scan, selStart)) return null
