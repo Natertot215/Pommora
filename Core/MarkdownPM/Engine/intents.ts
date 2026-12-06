@@ -7,6 +7,8 @@ import {
   LIST_TYPES,
   headingParts,
   fenceBodyStart,
+  indentColumns,
+  indentRun,
   awaitsSign,
   signedLine,
   type CalloutLine,
@@ -339,13 +341,6 @@ export function lineIntentsInto(
   if (base !== null) pushConstruct(intents, scan, i, base, selStart, ranged)
 }
 
-/** The columns `line` spans from `from` to `to`, a tab two wide, as `indentLevel` counts it. */
-function columns(line: string, from: number, to: number): number {
-  let n = 0
-  for (let i = from; i < to; i++) n += line[i] === '\t' ? 2 : 1
-  return n
-}
-
 type ListIntent = Extract<DecoIntent, { kind: 'rail' | 'line' | 'prefix' }>
 
 /** A carried line draws from its owner's text column: a line of the list's own depth moves its words or its code box there, its lead up to the owner's content hidden as an item's indent is, and a quote or callout nested under the item moves whole. A table is a block widget no line decoration reaches. */
@@ -368,15 +363,10 @@ function pushCarry(
   })
   if (whole || scan.fences[i] !== undefined) return
   const item = scan.lines[ownerAt]
-  const words = columns(item, quotePrefixWidth(item, depth), owner.contentStart)
+  const words = indentColumns(item.slice(quotePrefixWidth(item, depth), owner.contentStart))
   const line = scan.lines[i]
   const start = quotePrefixWidth(line, depth)
-  let end = start
-  for (let col = 0; line[end] === ' ' || line[end] === '\t'; end++) {
-    col += columns(line, end, end + 1)
-    if (col > words) break
-  }
-  pushPrefix(out, ls + start, ls + end)
+  pushPrefix(out, ls + start, ls + indentRun(line, start, words))
 }
 
 /** The intents a line draws from the list it sits in rather than from itself: its rails, and, where it rides an item, its seat at the item's words. */

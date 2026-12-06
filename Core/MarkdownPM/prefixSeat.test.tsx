@@ -135,7 +135,7 @@ describe('a selection a change or a keystroke has to answer for', () => {
       view.focus()
       view.dispatch({ selection: { anchor: word, head: word + 4 } })
       const block = subBlockAt(docScan(view.state), 0)
-      const changes = moveRange(doc, block, { at: doc.indexOf('- delta'), indent: '' }, false)!
+      const changes = moveRange(doc, block, { at: doc.indexOf('- delta') }, false)!
       view.dispatch({ changes, userEvent: 'move.drop' })
     })
     expect(view.state.selection.main).toMatchObject({ from: 7, to: 11 })
@@ -239,12 +239,6 @@ describe('a level change on a page', () => {
       await cleanupEditor()
     }
   })
-  it('Backspace steps an item out with what nests under it', async () => {
-    const doc = '1. a\n\t- b\n\t\t1. x\n\t- c'
-    const view = await open(doc, doc.indexOf('b'))
-    await press(view, 'Backspace')
-    expect(view.state.doc.toString()).toBe('1. a\n2. b\n\t1. x\n\t- c')
-  })
 })
 
 describe('Backspace on a page', () => {
@@ -257,12 +251,12 @@ describe('Backspace on a page', () => {
       'delete',
     ])
   })
-  it('an indented item steps out as a list write, so the run it joins counts on', async () => {
-    const doc = '1. a\n\t- [ ] b\n2. c'
+  it('an indented item steps out with what nests under it as a list write, so the run it joins counts on', async () => {
+    const doc = '1. a\n\t- [ ] b\n\t\t1. x\n2. c'
     const view = await open(doc, doc.indexOf('b'))
     const dispatch = vi.spyOn(view, 'dispatch')
     await press(view, 'Backspace')
-    expect(view.state.doc.toString()).toBe('1. a\n2. b\n3. c')
+    expect(view.state.doc.toString()).toBe('1. a\n2. b\n\t1. x\n3. c')
     expect(dispatch.mock.calls.map(([spec]) => (spec as TransactionSpec).userEvent)).toEqual([
       'input.list',
     ])

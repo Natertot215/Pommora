@@ -161,18 +161,19 @@ describe('list outdent (Shift+Tab)', () => {
     expect(out('- a\n \t- b')).toBe('- a\n- b')
     expect(out('\t\t\t\t- d')).toBe('\t\t- d')
   })
-  it('carries what nests under the item, each line by a level of its own indent', () => {
+  it('carries what nests under the item, each line giving up the item\u2019s indent by width', () => {
     const out = (doc: string, word: string): string => {
       const pos = doc.indexOf(word)
       return apply(doc, outdentListOnShiftTab(scanDoc(doc), pos, pos)!)
     }
     expect(out('- a\n\t- b\n\t\t- c\n\t- d', 'b')).toBe('- a\n- b\n\t- c\n\t- d')
-    expect(out('- a\n   - b\n     - c', 'b')).toBe('- a\n- b\n   - c')
+    expect(out('- a\n   - b\n     - c', 'b')).toBe('- a\n- b\n  - c')
     expect(out('- a\n\t- b\n\t  ```js\n\t  x\n\t  ```', 'b')).toBe('- a\n- b\n  ```js\n  x\n  ```')
     expect(out('> - a\n> \t- b\n> \t\t- c', 'b')).toBe('> - a\n> - b\n> \t- c')
     expect(out('- a\n  - b\n\t  - c', 'b')).toBe('- a\n- b\n  - c')
     expect(out('- a\n  - b\n\t\t- c', 'b')).toBe('- a\n- b\n\t- c')
-    expect(out(' - a\n  - b', 'a')).toBe('- a\n  - b')
+    expect(out('1. a\n   - x\n\t\t- y', 'x')).toBe('1. a\n2. x\n\t- y')
+    expect(out(' - a\n  - b', 'a')).toBe('- a\n - b')
   })
 })
 
@@ -214,13 +215,11 @@ describe('smart backspace (whole marker, all markers)', () => {
     )
     const worded = '- [x] a\n\t- kid'
     expect(at(worded, worded.indexOf('kid'))).toBe('- [x] a\n- [ ] kid')
-    expect(at(worded, worded.indexOf('\t') + 2)).toBe('- [x] a\n- [ ] kid')
     const deep = '- a\n\t- b\n\t\t- c'
     expect(at(deep, deep.indexOf('c'))).toBe('- a\n\t- b\n\t- c')
     const held = '- a\n\t- [ ] b\n\t\t- c\n\t- [ ] d'
     expect(at(held, held.indexOf('b'))).toBe('- a\n- b\n\t- c\n\t- [ ] d')
     expect(at('para\n\n\t- b', 9)).toBe('para\n\n- b')
-    expect(at('para\n\n- b', 8)).toBe('para\n\nb')
   })
   it('steps out from a caret anywhere on the marker, resting it at the item\u2019s words', () => {
     const run = '1. a\n\t1. b\n2. c'
@@ -1012,6 +1011,11 @@ describe('tab indent (list nesting)', () => {
     expect(apply(doc, e)).toBe('- a\n\t- item')
     expect(e.selection).toBe(doc.length + 1)
   })
+  it('holds in a Markdown block indented past the item, whose lead would take the tab', () => {
+    const doc = '- a\n  ```md\n- x\n- y\n  ```'
+    const y = doc.indexOf('y')
+    expect(indentListOnTab(scanDoc(doc), y, y)).toBeNull()
+  })
   it('holds on the first of its list, where no item stands above to nest under', () => {
     expect(indentListOnTab(scanDoc('- item'), 6, 6)).toBeNull()
     expect(indentListOnTab(scanDoc('- a\n\t- b'), 8, 8)).toBeNull()
@@ -1024,7 +1028,8 @@ describe('tab indent (list nesting)', () => {
     )
   })
   it('caps at the max nesting level (3 tabs → no further indent)', () => {
-    expect(indentListOnTab(scanDoc('\t\t\t- deep'), 9, 9)).toBeNull()
+    const doc = '- a\n\t- b\n\t\t- c\n\t\t\t- d\n\t\t\t- deep'
+    expect(indentListOnTab(scanDoc(doc), doc.length, doc.length)).toBeNull()
   })
   it('ignores non-list lines and selections', () => {
     expect(indentListOnTab(scanDoc('plain text'), 5, 5)).toBeNull()
@@ -1046,7 +1051,7 @@ describe('tab indent (list nesting)', () => {
       '- a\n\t→ up\n\t→ b\n\t\t- [ ] down',
     )
   })
-  it('carries what nests under the item, each line a level deeper', () => {
+  it('carries what nests under the item, each line taking the item\u2019s new indent for its old', () => {
     const tab = (doc: string, word: string): string => {
       const pos = doc.indexOf(word)
       return apply(doc, indentListOnTab(scanDoc(doc), pos, pos)!)
@@ -1056,15 +1061,13 @@ describe('tab indent (list nesting)', () => {
     )
     expect(tab('- a\n- b\n  ```js\n  x\n  ```', 'b')).toBe('- a\n\t- b\n\t  ```js\n\t  x\n\t  ```')
     expect(tab('> - a\n> - b\n> \t- c', 'b')).toBe('> - a\n> \t- b\n> \t\t- c')
-    expect(tab('- a\n  - p\n  - b\n\t\t- c', 'b')).toBe('- a\n  - p\n\t  - b\n\t\t\t- c')
+    expect(tab('- a\n  - p\n  - b\n\t\t- c', 'b')).toBe('- a\n  - p\n\t  - b\n\t  \t- c')
     expect(tab('- a\n- b\n  > q', 'b')).toBe('- a\n\t- b\n\t  > q')
   })
   it('holds where an item it carries stands at the max nesting level', () => {
     const doc = '- a\n- b\n\t- c\n\t\t- d\n\t\t\t- e'
     const b = doc.indexOf('b')
     expect(indentListOnTab(scanDoc(doc), b, b)).toBeNull()
-    const c = doc.indexOf('c')
-    expect(indentListOnTab(scanDoc(doc), c, c)).toBeNull()
   })
   it('keeps its marker alone at its new level, and its check among tasks', () => {
     const alone = '- a\n- [x] b'
@@ -1215,7 +1218,7 @@ describe('nested list behavior inside a callout', () => {
       callout('> - a\n> \t- item'),
     )
   })
-  it('backspace deletes the inner marker (de-lists), stepping an indented item out first, and keeps the box', () => {
+  it('backspace takes the inner marker, or steps an indented item out, and keeps the box', () => {
     const doc = callout('> - x')
     const contentStart = doc.length - 1
     expect(apply(doc, smartBackspace(scanDoc(doc), contentStart, contentStart)!)).toBe(

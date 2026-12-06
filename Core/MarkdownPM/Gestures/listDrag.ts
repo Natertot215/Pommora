@@ -1,13 +1,13 @@
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import type { BlockSpan } from '../Engine/detect'
+import { type BlockSpan, MAX_NESTING_LEVEL } from '../Engine/detect'
 import { docScan } from '../docCache'
 import { markerIn } from '../Engine/docScan'
 import { forEachLine, shadeField, type Boundary } from './dragChrome'
 import { beginRelocateDrag, editorGestureCleanup } from './editorGesture'
 import { glyphAt, lineElementAt, textColumn } from '../lineDom'
 import { isSecondaryClick } from '@pommora/uix/Interactions/chords'
-import { subBlockAt, checkboxToggleChange, dropItem } from '../Engine/listModel'
+import { carriedDepth, subBlockAt, checkboxToggleChange, dropItem } from '../Engine/listModel'
 
 interface Drop {
   left: number
@@ -28,18 +28,21 @@ function lineRightEdge(view: EditorView, from: number, fallback: number): number
   )
 }
 
-// Each item offers two insertion boundaries, its top and the end of the block it carries, so a paragraph between two bullets splits to the nearer edge and nothing an item carries is split from it. Where a group's end meets its parent's, the slot drawn further right wins, so a drop under a last child stays a child.
+// Each item offers two insertion boundaries, its top and the end of the block it carries, so a paragraph between two bullets splits to the nearer edge and nothing an item carries is split from it. An item too deep for what the dragged one carries offers none, as Tab holds there. Where a group's end meets its parent's, the slot drawn further right wins, so a drop under a last child stays a child.
 function collectBoundaries(view: EditorView, block: BlockSpan): Boundary<Drop>[] {
   const doc = view.state.doc
   const gutterRight = textColumn(view).right
   const scan = docScan(view.state)
   const out: Boundary<Drop>[] = []
-  const region = scan.fences[doc.lineAt(block.from).number - 1]?.from
+  const head = doc.lineAt(block.from).number - 1
+  const region = scan.fences[head]?.from
+  const room = MAX_NESTING_LEVEL - carriedDepth(scan, head)
   for (const { from, to } of view.visibleRanges) {
     forEachLine(doc, from, to, (line) => {
       const k = line.number - 1
       const lm = markerIn(scan, k, region)
-      if (lm === null || (line.from >= block.from && line.from <= block.to)) return
+      if (lm === null || lm.level > room) return
+      if (line.from >= block.from && line.from <= block.to) return
       const cTop = view.coordsAtPos(line.from)
       if (!cTop) return
       const slot = {
@@ -91,7 +94,7 @@ export const listDragExtension: Extension = [
           at >= block.from && at <= block.to + 1
             ? null
             : { left: slot.left, top: y, width: slot.right - slot.left },
-        commit: ({ at, slot }) => dropItem(docScan(view.state), block, at, slot.near),
+        commit: ({ at, slot }) => dropItem(docScan(view.state), pos, at, slot.near),
         onTap: () => clickAction(view, pos),
       })
       return true

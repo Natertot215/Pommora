@@ -65,7 +65,7 @@ const apply = (view: EditorView, edit: Edit | FormatEdit | null): boolean =>
 
 const onItem = (scan: DocScan, at: number): boolean => scan.markers[lineIndexAt(scan, at)] !== null
 
-// From a caret on an item, Tab and ⌘], and Shift-Tab and ⌘[, are the list's, holding at either end; over a range or off an item the key is the surface's.
+// From a caret on an item, Tab and ⌘], and Shift-Tab and ⌘[, are the list's, even where they hold; over a range or off an item the key is the surface's.
 const nest =
   (transform: (scan: DocScan, selStart: number, selEnd: number) => FormatEdit | null) =>
   (view: EditorView): boolean => {

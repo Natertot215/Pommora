@@ -1,5 +1,7 @@
 import {
   fenceBodyStart,
+  indentColumns,
+  indentRun,
   isSequenced,
   ordinalOf,
   ordinalText,
@@ -88,7 +90,7 @@ export function siblingsAt(
   return { items, last }
 }
 
-/** The item line `i` stands beside at `level`: the sibling above it, else, stepping out, the one below. Nesting, what stands below at that level is its own. */
+/** The item line `i` stands beside at `level`: the sibling above it, else, stepping out, the one below; nesting, the one below is `i`'s own child. */
 export function siblingBeside(scan: DocScan, i: number, level: number): number | undefined {
   const { items } = siblingsAt(scan, i, level)
   const n = items.indexOf(i)
@@ -116,25 +118,48 @@ export function subBlockAt(scan: DocScan, pos: number): BlockSpan {
   return { from: scan.lineStarts[first], to: lineEndOf(scan, last) }
 }
 
-/** An item's drop at `at` as a sibling of line `near`'s: its block takes `near`'s lead, and its head the marker of the list it joins, read from the sibling above the drop before the one below. */
-export function dropItem(
+/** The run standing for item `k`'s indent in each line nesting under it: past the item's quote, the run as wide in columns as the item's own, whatever mix of tabs and spaces spells it. */
+export function carriedLeads(
   scan: DocScan,
-  block: BlockSpan,
-  at: number,
-  near: number,
-): TextEdit[] | null {
-  const head = lineIndexAt(scan, block.from)
+  k: number,
+): { line: number; from: number; to: number }[] {
+  const head = scan.lines[k]
+  const depth = quoteDepthOf(head)
+  const width = indentColumns(
+    head.slice(quotePrefixWidth(head, depth), scan.markers[k]!.markerStart),
+  )
+  const last = lineIndexAt(scan, subBlockAt(scan, scan.lineStarts[k]).to)
+  return Array.from({ length: last - k }, (_, n) => {
+    const line = k + 1 + n
+    const from = quotePrefixWidth(scan.lines[line], depth)
+    return { line, from, to: indentRun(scan.lines[line], from, width) }
+  })
+}
+
+/** How many levels the deepest item nesting under item `k` stands below it, which a move to another level leaves room for under the cap. */
+export function carriedDepth(scan: DocScan, k: number): number {
+  const own = scan.markers[k]!.level
+  const last = lineIndexAt(scan, subBlockAt(scan, scan.lineStarts[k]).to)
+  let deepest = own
+  for (let i = k + 1; i <= last; i++)
+    deepest = Math.max(deepest, markerIn(scan, i, scan.fences[k]?.from)?.level ?? 0)
+  return deepest - own
+}
+
+/** The drop at `at` of the item at `pos` as a sibling of line `near`'s: the item takes `near`'s lead, quote included, for its own in every line it carries, and the marker of the list it joins, read from the sibling above the drop before the one below. */
+export function dropItem(scan: DocScan, pos: number, at: number, near: number): TextEdit[] | null {
+  const head = lineIndexAt(scan, pos)
   const line = scan.lines[head]
   const { markerStart, contentStart } = scan.markers[head]!
   const { items } = siblingsAt(scan, near)
   const above = at > scan.lineStarts[near] ? near : (items[items.indexOf(near) - 1] ?? near)
-  const marker = joinedMarker(scan, head, above)
-  const slot = {
-    at,
-    indent: scan.lines[near].slice(0, scan.markers[near]!.markerStart),
-    head: marker === null ? line : line.slice(0, markerStart) + marker + line.slice(contentStart),
-  }
-  return moveRange(scan.text, block, slot, false)
+  const marker = joinedMarker(scan, head, above) ?? line.slice(markerStart, contentStart)
+  const lead = scan.lines[near].slice(0, scan.markers[near]!.markerStart)
+  const lines = [
+    lead + marker + line.slice(contentStart),
+    ...carriedLeads(scan, head).map((c) => lead + scan.lines[c.line].slice(c.to)),
+  ]
+  return moveRange(scan.text, subBlockAt(scan, pos), { at, lines }, false)
 }
 
 export function ownersOf(

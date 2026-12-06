@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { scanDoc } from './docScan'
 import { applyEdits, lineIndexAt } from './markdownCode'
-import { subBlockAt, renumberRuns, checkboxToggleChange, siblingsAt, dropItem } from './listModel'
+import {
+  carriedDepth,
+  subBlockAt,
+  renumberRuns,
+  checkboxToggleChange,
+  siblingsAt,
+  dropItem,
+} from './listModel'
 import { moveRange } from './blockMove'
 import type { MarkdownScope } from './detect'
 import { landEdit } from '../Input/listRenumber'
@@ -46,7 +53,7 @@ function drop(
   const scan = scanDoc(doc, scope)
   const k = lineIndexAt(scan, near)
   const at = after ? Math.min(doc.length, subBlockAt(scan, near).to + 1) : scan.lineStarts[k]
-  const changes = dropItem(scan, subBlockAt(scan, grab), at, k)
+  const changes = dropItem(scan, grab, at, k)
   return changes ? landEdit(doc, changes, 'move.drop', scope) : doc
 }
 
@@ -228,7 +235,7 @@ describe('nested sub-block moves as a unit', () => {
   })
 })
 
-describe('re-nesting on drop (slot.indent adopts the target depth)', () => {
+describe('re-nesting on drop (the block takes the lead of the item it lands beside)', () => {
   it('flattens a nested item to root when dropped at a root-indent target', () => {
     const doc = '- a\n\t- nested\n- b'
     expect(drop(doc, lineStart(doc, 'nested'), lineStart(doc, '- b'), true)).toBe(
@@ -240,6 +247,35 @@ describe('re-nesting on drop (slot.indent adopts the target depth)', () => {
     expect(drop(doc, lineStart(doc, '- p'), lineStart(doc, '- b'), true)).toBe(
       '- a\n- b\n- p\n\t- c',
     )
+  })
+  it('keeps a descendant under the item where their indents mix tabs and spaces', () => {
+    const doc = '- a\n  - b\n\t  - c\n- z'
+    expect(drop(doc, lineStart(doc, '  - b'), lineStart(doc, '- z'), true)).toBe(
+      '- a\n- z\n- b\n  - c',
+    )
+    const spanned = '- a\n   - x\n\t\t- y\n- z'
+    expect(drop(spanned, lineStart(spanned, '   - x'), lineStart(spanned, '- z'), true)).toBe(
+      '- a\n- z\n- x\n\t- y',
+    )
+    const deeper = '- a\n\t- p\n- m\n- b\n  - c'
+    expect(drop(deeper, lineStart(deeper, '- b'), lineStart(deeper, '\t- p'), true)).toBe(
+      '- a\n\t- p\n\t- b\n\t  - c\n- m',
+    )
+  })
+  it('keeps a descendant under the item where their quote prefixes are spelled apart', () => {
+    const doc = '> - a\n> \t- b\n > \t\t- c\n> - z'
+    expect(drop(doc, lineStart(doc, '> \t- b'), lineStart(doc, '> - z'), true)).toBe(
+      '> - a\n> - z\n> - b\n> \t- c',
+    )
+  })
+})
+
+describe('carriedDepth', () => {
+  it('counts the levels the deepest item under an item stands below it', () => {
+    const scan = scanDoc('- x\n\t- y\n\t  wrapped\n\t\t- z\n- w')
+    expect(carriedDepth(scan, 0)).toBe(2)
+    expect(carriedDepth(scan, 1)).toBe(1)
+    expect(carriedDepth(scan, 4)).toBe(0)
   })
 })
 

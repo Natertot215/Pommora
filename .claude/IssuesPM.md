@@ -4,7 +4,7 @@
 
 | Total | Critical | High | Moderate | Low | Minimal |
 |-------|----------|------|----------|-----|---------|
-| 71 | 0 | 3 | 12 | 39 | 17 |
+| 72 | 0 | 3 | 12 | 40 | 17 |
 
 #### A1 • Sync & Devices
 
@@ -50,6 +50,7 @@
 | [I-019](#I-019 • Every caret move rebuilds the ranges that let the caret step over an embedded tile.)                                                                                                             | Every caret move rebuilds the ranges that let the caret step over an embedded tile.                                                                                                  | Minimal  | Mini (=🟢+6=)           | Shortcut       | `70fc6063c` | **Created:** 10-08-2026<br>**Updated:** 10-16-2026 |
 | [I-050](#I-050 • A link picked before its page's headings load keeps a heading the page may not hold.) | A link picked before its page's headings load keeps a heading the page may not hold. | Minimal | Mini (=🟢+4=) | Shortcut | `a0441edc9` | **Created:** 10-19-2026<br>**Updated:** 10-19-2026 |
 | [I-066](#I-066 • A table inside a list item, or followed by a fence nothing closes, is drawn over different lines than the parser reads it.) | A table inside a list item, or followed by a fence nothing closes, is drawn over different lines than the parser reads it. | Low | Small (TBD) | Drift | `f6bce02a4` | **Created:** 11-01-2026<br>**Updated:** 11-01-2026 |
+| [I-072](#I-072 • A quote, callout, or table under a nested list item is drawn as the item's text.) | A quote, callout, or table under a nested list item is drawn as the item's text. | Low | Medium (TBD) | Shortcut | `8ca6e9115` | **Created:** 12-05-2026<br>**Updated:** 12-05-2026 |
 
 #### A3 • Nexus & Data
 
@@ -637,6 +638,20 @@ The pick awaits the page's headings before it keeps one, or drops the heading wh
 **Solution** [TBD]
 
 `endsBody` reads a line against the header's own indent and treats a fence the scan leaves unpaired as a row, the way `parse` masks it; whether a quoted table should draw is a separate call.
+
+#### I-072 • A quote, callout, or table under a nested list item is drawn as the item's text.
+
+| Concern | Scale | Origin | Base | Date |
+|---------|-------|--------|------|------|
+| Low | Medium (TBD) | Shortcut | `8ca6e9115` | **Created:** 12-05-2026<br>**Updated:** 12-05-2026 |
+
+**Description**
+
+`QUOTE_PREFIX_RE` reads a quote marker behind at most three spaces, as CommonMark reads one outside a list, and `tableRegions` reads a table against column 0. A quote, callout, or table therefore reads under a top-level item, at its two or three spaces, and under no deeper one, where its `>` and pipes are drawn as the item's text. Every way of putting one there writes the same lines: typing it under a nested item, dragging an item that carries one into a nested slot, and Tab on an item that carries one; Shift+Tab or a drag back to the top level reads it again. A fence already reads at any indent, through `FENCE_QUOTE_RE` and its own `indent`. Probed with `scanDoc`: `- b\n  > q` holds one quote line, and `- a\n\t- b\n\t  > q` none, as do the callout and the table in its place.[^72]
+
+**Solution** [TBD]
+
+The scan reads a quote's or a table's lead against the content column of the item the line rides, as it reads a fence's, so `quotes`, `callouts`, and `tableRegions` take a line nested at any level, and the callers that read `quotePrefix` off a raw line read the scan's prefix instead. It is the container reading I-066 asks of `tableRegions`, so the two ship together.
 
 ### A3 • Nexus & Data
 
@@ -1272,3 +1287,4 @@ In `MatrixCanvas`, keep a small map of active pointer ids on the host; while two
 [^69]: **I-069:** `Core/Bundles/BundleTable.tsx:~237-319` (`BundleRowView`), `Core/Bundles/BundleTable.tsx:~107` (`ROW_H`), `Core/Views/Rows/RowFrame.tsx:~103-190` (`PageRow`, `RowGrip`, `PageTitle`), `Core/Views/Rows/RowFrame.tsx:~92` (`GhostTitle`)
 [^70]: **I-070:** `Core/Views/Table/TableView.tsx:~232-272` (`DataRow`'s cell), `Core/Properties/Cells/SeatedValue.tsx`, `Core/Views/Cards/CardsView.tsx`, `Core/Views/List/ListView.tsx`, `Core/Properties/PropertyPanel.tsx`
 [^71]: **I-071:** `Core/Properties/property-panel.css.ts:~46-52` (`value`, the `:has(> value)` rule), `Core/Views/Cards/cards-view.css:~117-122` (`.card-prop-row > .card-value`)
+[^72]: **I-072:** `Core/MarkdownPM/Engine/markdownCode.ts:~4-8` (`QUOTE_PREFIX_RE`, `FENCE_QUOTE_RE`), `Core/MarkdownPM/Engine/Tables/regions.ts:~28-31` (`MAY_OPEN`, `endsBody`), `Core/MarkdownPM/Engine/listModel.ts` (`dropItem`), `Core/MarkdownPM/Input/edits.ts` (`relevel`)

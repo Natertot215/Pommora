@@ -1,29 +1,13 @@
-import { indentWidth, isBlank, type BlockSpan } from './detect'
+import { isBlank, type BlockSpan } from './detect'
 import { diffAsSingleReplace, lineOffsetsOf, quotePrefix, type TextEdit } from './markdownCode'
 
+/** Where a block lands, and its lines there where the landing rewrites them. */
 interface Slot {
   at: number
-  indent?: string
-  head?: string
-}
-
-// The drop indent a block adopts is the target's lead, so dragging in or out of a callout re-prefixes correctly.
-const quoteAndIndent = (line: string): string => {
-  const quote = quotePrefix(line).length
-  return line.slice(0, quote + indentWidth(line.slice(quote)))
+  lines?: string[]
 }
 
 const blankBody = (line: string): boolean => isBlank(line.slice(quotePrefix(line).length))
-
-/** Strips the head's lead by LENGTH off each line's own lead, so it can't silently skip a descendant that mixes tabs and spaces. */
-function reindentBlock(blockLines: string[], targetIndent: string | undefined): string[] {
-  if (targetIndent === undefined) return blockLines
-  const headLen = quoteAndIndent(blockLines[0]).length
-  return blockLines.map((line) => {
-    const ws = quoteAndIndent(line)
-    return targetIndent + ws.slice(Math.min(headLen, ws.length)) + line.slice(ws.length)
-  })
-}
 
 /** A block stands apart, `fenced`, so a blank line seats it at the slot and heals the hole it leaves. An item drops straight into the lines at its slot, and only an item that was its whole list takes a blank with it. The move comes back as the cut and the insertion, in the original document's offsets. */
 export function moveRange(
@@ -47,10 +31,7 @@ export function moveRange(
   while (fenced && blankAt(tLine)) tLine++
   if (tLine >= bStart && tLine <= bEnd + 1) return null
 
-  const blockLines = reindentBlock(
-    [slot.head ?? lines[bStart], ...lines.slice(bStart + 1, bEnd + 1)],
-    slot.indent,
-  )
+  const blockLines = slot.lines ?? lines.slice(bStart, bEnd + 1)
   const heals = fenced || (edgeAt(bStart - 1) && edgeAt(bEnd + 1))
   let cutStart = bStart
   let cutEnd = bEnd

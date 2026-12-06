@@ -127,7 +127,7 @@ describe('the list vocabulary inside a table cell', () => {
     expect(liveColumn()).toBe(1)
   })
 
-  it('Tab holds the cell on an item with none above to nest under, as Shift-Tab holds it at the shallowest', async () => {
+  it('Tab holds the cell on an item with none above to nest under', async () => {
     await mountEditor({ initialBody: table('- a<br>- b') })
     await enterCell()
     for (let i = 0; i < 5; i++) await press('Tab')

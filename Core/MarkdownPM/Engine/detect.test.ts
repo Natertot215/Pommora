@@ -133,6 +133,11 @@ describe('parseListMarker (single marker source)', () => {
     expect(indentLevel('    ')).toBe(2)
     expect(indentLevel('\t\t\t\t')).toBe(3)
   })
+  it('takes a code block\u2019s indent off its lines by width, so a tab stands for the opener\u2019s two spaces', () => {
+    const levels = (doc: string) => scanDoc(doc).markers.map((m) => m?.level ?? null)
+    expect(levels('  ```md\n\t- p\n\t- q\n\t\t- r\n  ```')).toEqual([null, 0, 0, 1, null])
+    expect(levels('  ```md\n  - p\n  - q\n    - r\n  ```')).toEqual([null, 0, 0, 1, null])
+  })
   it('reads an item whatever ends its line, a carriage return or a line separator included', () => {
     expect(parseListMarker('- a\r')?.kind).toBe('bullet')
     expect(parseListMarker('- x\u2028y')?.kind).toBe('bullet')

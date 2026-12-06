@@ -110,7 +110,7 @@ Every drag is a real press on a glyph, or a grip, carried to a line's edge, asse
 | Case | Surface | Operation | Expected | Decisions |
 | --- | --- | --- | --- | --- |
 | Flat, up and down | A page | drag | the item moves | B-10 |
-| An item with children; a nested item with children | A page | drag | children travel; the item re-nests at the level it lands on | B-10 |
+| An item with children; a nested item with children | A page | drag | children travel; the item re-nests at the level it lands on, no deeper than they have room for | B-10 |
 | An item with a rider; a carried block with a flush line | A page | drag | both ride whole | B-10, B-6, F-1 |
 | An item over a blank and an indented paragraph | A page | drag | the paragraph stays | B-5, B-6 |
 | Into another list across a blank | A page | drag | it lands in that list, and that list counts it | B-5, B-10 |

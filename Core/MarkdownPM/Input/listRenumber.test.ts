@@ -11,7 +11,7 @@ import {
 } from '@codemirror/commands'
 import { EditorState, type StateCommand, type Transaction } from '@codemirror/state'
 import { editEvent, landEdit, listRenumber } from './listRenumber'
-import { type DocScan, scanDoc } from '../Engine/docScan'
+import { scanDoc } from '../Engine/docScan'
 import {
   continueListOnEnter,
   indentListOnTab,
@@ -88,13 +88,10 @@ describe('a line deletion closes the gap', () => {
   })
 })
 
-const land = (doc: string, e: Edit | FormatEdit | null, plain?: string): string =>
-  landEdit(doc, !e ? [] : 'changes' in e ? e.changes : [e], editEvent(e ?? {}, plain), 'page')
-const at = (
-  doc: string,
-  pos: number,
-  t: (scan: DocScan, from: number, to: number) => Edit | FormatEdit | null,
-): string => land(doc, t(scanDoc(doc), pos, pos))
+const land = (doc: string, e: Edit | FormatEdit | null): string =>
+  landEdit(doc, !e ? [] : 'changes' in e ? e.changes : [e], editEvent(e ?? {}), 'page')
+const at = (doc: string, pos: number, t: typeof smartBackspace): string =>
+  land(doc, t(scanDoc(doc), pos, pos))
 
 describe('an edit landed in a cell', () => {
   it('recounts a run between fence-shaped lines, which a cell reads as lines', () => {
@@ -180,9 +177,7 @@ describe('a level change recounts the run it joined and the run it left', () => 
     expect(landEdit(doc, e.changes, editEvent(e), 'page')).toBe(
       '- p\n\t1. a\n\t- b\n\t\t- kid\n\t1. c',
     )
-    expect(land(doc, smartBackspace(scanDoc(doc), b, b), 'delete')).toBe(
-      '- p\n\t1. a\n- b\n\t- kid\n\t1. c',
-    )
+    expect(at(doc, b, smartBackspace)).toBe('- p\n\t1. a\n- b\n\t- kid\n\t1. c')
     const apart = '- p\n\t1. a\n\n\t2. b\n\t3. c'
     const a = apart.indexOf('a')
     const l = setList(scanDoc(apart), a, a + 1, 'bullet', {})

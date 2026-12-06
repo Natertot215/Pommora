@@ -14,7 +14,6 @@ import {
   inCodeNear,
   inlineRange,
   leadOf,
-  markerIn,
   spanAt,
   type DocScan,
 } from '../Engine/docScan'
@@ -37,7 +36,6 @@ import {
   isBlank,
   MAX_NESTING_LEVEL,
   indentLevel,
-  indentWidth,
   calloutHeadPrefixLen,
   headingParts,
   fenceBodyStart,
@@ -48,11 +46,12 @@ import {
   readsListsIn,
 } from '../Engine/detect'
 import {
+  carriedDepth,
+  carriedLeads,
   continuedMarker,
   joinedMarker,
   siblingBeside,
   siblingsAt,
-  subBlockAt,
 } from '../Engine/listModel'
 import type { FormatEdit } from './format'
 import { tokenize } from '../Engine/tokens'
@@ -159,14 +158,14 @@ export function shiftEnterEdit(scan: DocScan, selStart: number, selEnd: number):
   return { from: selStart, to: selEnd, insert, selection: selStart + insert.length }
 }
 
-/** An item's level change, with what nests under it: the item's indent gives its first `cut` characters way to `add`, and each line beneath takes `add` or gives up the shortest run of its own indent worth the levels the item dropped, so all of it moves by the item's change. A nest holds where an item it carries stands at the deepest level. One that reaches another level takes the marker of the list it joins there, read from the sibling above it before the one below, and the caret keeps its place in the words. */
+/** An item's level change, with what nests under it: the item's indent trades its first `cut` characters for `add`, and each line it carries takes the new indent for the item's old one. An item reaching another level takes the marker of the list it joins there, and the caret keeps its place in the words. */
 function relevel(
   scan: DocScan,
   { k, ls, line, pfx, lm }: ListLine,
   selStart: number,
   cut: number,
   add: string,
-): FormatEdit | null {
+): FormatEdit {
   const from = ls + pfx.length
   const kept = Math.max(from, selStart + add.length - cut)
   const indent = add + line.slice(pfx.length + cut, lm.markerStart)
@@ -178,18 +177,11 @@ function relevel(
       ? { from, to: from + cut, insert: add }
       : { from, to: ls + lm.contentStart, insert: indent + marker },
   ]
-  const f = scan.fences[k]
-  const depth = quoteDepthOf(line)
-  const last = lineIndexAt(scan, subBlockAt(scan, ls).to)
-  for (let j = k + 1; j <= last; j++) {
-    if (add && (markerIn(scan, j, f?.from)?.level ?? 0) >= MAX_NESTING_LEVEL) return null
-    const text = scan.lines[j]
-    const lead = f ? leadOf(scan, j).length : quotePrefixWidth(text, depth)
-    const own = text.slice(lead, lead + indentWidth(text.slice(lead)))
-    let run = 0
-    while (run < own.length && indentLevel(own.slice(0, run)) < lm.level - level) run++
-    const at = scan.lineStarts[j] + lead
-    if (add || run) changes.push({ from: at, to: at + run, insert: add })
+  const lead = line.slice(quotePrefixWidth(line, quoteDepthOf(line)), pfx.length) + indent
+  for (const c of carriedLeads(scan, k)) {
+    const at = scan.lineStarts[c.line]
+    if (scan.lines[c.line].slice(c.from, c.to) !== lead)
+      changes.push({ from: at + c.from, to: at + c.to, insert: lead })
   }
   const selection =
     marker === null
@@ -201,21 +193,21 @@ function relevel(
   return { changes, selection, relist: true }
 }
 
-/** An item nests under the sibling above it, so the first of its list holds. */
+/** An item nests under the sibling above it, so the first of its list holds, as does one standing or carrying an item at the deepest level, or whose Markdown block's lead would take the tab. */
 export function indentListOnTab(
   scan: DocScan,
   selStart: number,
   selEnd: number,
 ): FormatEdit | null {
   const at = listLineAt(scan, selStart, selEnd)
-  if (at === null || at.lm.level >= MAX_NESTING_LEVEL) return null
-  if (siblingsAt(scan, at.k).items[0] === at.k) return null
+  if (at === null || siblingsAt(scan, at.k).items[0] === at.k) return null
+  if (at.lm.level + carriedDepth(scan, at.k) >= MAX_NESTING_LEVEL) return null
   const f = scan.fences[at.k]
   if (f && fenceBodyStart(`${at.pfx}\t`, f) > at.pfx.length) return null
   return relevel(scan, at, selStart, 0, '\t')
 }
 
-/** An item stepping out a level: its indent is cut back to the width the level above reads, so none of an odd indent is left behind. */
+/** An item stepping out a level, its indent cut back to the width the level above reads. */
 function outdent(scan: DocScan, at: ListLine, selStart: number): FormatEdit | null {
   const indent = at.line.slice(at.pfx.length, at.lm.markerStart)
   const level = Math.max(at.lm.level - 1, 0)
@@ -233,7 +225,7 @@ export function outdentListOnShiftTab(
   return at && outdent(scan, at, selStart)
 }
 
-/** What a Backspace takes of an item's marker, the marker being one unit. An indented item steps out a level from a caret anywhere on its marker, as Shift+Tab moves it, and the caret rests at its words; an outermost one loses its marker to a caret past its first character, leaving no stray space or half a box. */
+/** A Backspace on an item's marker, which goes as one unit: an indented item steps out a level from a caret anywhere on it, the caret resting at its words; an outermost one loses its marker to a caret past its first character. */
 function takeMarker(scan: DocScan, at: ListLine, selStart: number): Edit | FormatEdit | null {
   const { ls, pfx, lm } = at
   const start = ls + lm.markerStart

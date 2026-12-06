@@ -428,6 +428,7 @@ async function group3(cdp) {
   await dragged('B-10', 'an item carries its children', '- a\n\t- a1\n- b\n- c', 'a', 'b', 'below', '- b\n- a\n\t- a1\n- c')
   await dragged('B-10', 'an item re-nests at the level it lands on', '- a\n- b\n\t- c', 'a', 'c', 'below', '- b\n\t- c\n\t- a')
   await dragged('B-10', 'a nested item rises to the level it lands on, with its children', '- a\n\t- b\n\t\t- c\n- d', 'b', 'd', 'below', '- a\n- d\n- b\n\t- c')
+  await dragged('B-10', 'an item lands no deeper than its children have room for', '- x\n\t- y\n- a\n\t- b\n\t\t- c\n\t\t\t- d', 'x', 'd', 'below', '- a\n\t- b\n\t\t- c\n\t\t\t- d\n\t\t- x\n\t\t\t- y')
   await dragged('B-10', 'a block directly under an item rides it', '- a\n\tride\n- b', 'a', 'b', 'below', '- b\n- a\n\tride')
   await dragged('B-10', "a drop at an item's lower edge lands under the block it carries, never inside it", '- a\n\tride\n- b\n- c', 'c', 'a', 'below', '- a\n\tride\n- c\n- b')
   await dragged('B-10', 'a drop between a parent and its first child joins the children', '- p\n\t- c1\n- q\n- x', 'x', 'p', 'below', '- p\n\t- x\n\t- c1\n- q')

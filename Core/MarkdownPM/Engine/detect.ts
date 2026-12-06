@@ -109,7 +109,7 @@ export function scanFencedCode(lines: string[], lineStarts: number[]): (FenceInf
       depth: span.fence.depth,
       name: name ?? undefined,
       path,
-      indent: span.fence.indent,
+      indent: indentColumns(span.fence.indent),
       markerEnd: span.fence.markerEnd,
       tally,
     }
@@ -151,8 +151,7 @@ export const indentWidth = (line: string): number => /^[ \t]*/.exec(line)![0].le
 export const isBlank = (text: string): boolean => /^[ \t\r\n]*$/.test(text)
 
 export function fenceBodyStart(line: string, f: FenceInfo): number {
-  const quote = quotePrefixWidth(line, f.depth)
-  return quote + Math.min(f.indent, indentWidth(line.slice(quote)))
+  return indentRun(line, quotePrefixWidth(line, f.depth), f.indent)
 }
 
 /** Where a fence line's code begins: past its quote or indent prefix, and past a diff sign. */
@@ -520,11 +519,24 @@ export function readsLists(scope: MarkdownScope): boolean {
 
 export const MAX_NESTING_LEVEL = 3
 
-export function indentLevel(ws: string): number {
-  let tabs = 0
-  let spaces = 0
-  for (const ch of ws) ch === '\t' ? tabs++ : spaces++
-  return Math.min(MAX_NESTING_LEVEL, tabs + Math.floor(spaces / 2))
+/** An indent's width in columns, a tab as wide as the two spaces a level reads. */
+export function indentColumns(ws: string): number {
+  let columns = 0
+  for (const ch of ws) columns += ch === '\t' ? 2 : 1
+  return columns
+}
+
+export const indentLevel = (ws: string): number =>
+  Math.min(MAX_NESTING_LEVEL, Math.floor(indentColumns(ws) / 2))
+
+/** Where the indent that opens at `from` has run `columns` wide: the longest run no wider, so a tab that would span past is left whole. */
+export function indentRun(text: string, from: number, columns: number): number {
+  let end = from
+  for (let col = 0; text[end] === ' ' || text[end] === '\t'; end++) {
+    col += indentColumns(text[end])
+    if (col > columns) break
+  }
+  return end
 }
 
 interface MarkerSpan {
