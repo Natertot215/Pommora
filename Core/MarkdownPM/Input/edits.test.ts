@@ -113,9 +113,11 @@ describe('list continuation (Enter)', () => {
     expect(apply(doc, continueListOnEnter(scan, end, end)!)).toBe(
       '```md\n1. one\n2. \n- name: a\n```',
     )
-    expect(apply(doc, indentListOnTab(scan, end, end)!)).toBe('```md\n\t1. one\n- name: a\n```')
-    expect(apply(doc, smartBackspace(scan, one, one)!)).toBe('```md\none\n- name: a\n```')
     const name = doc.indexOf('a\n```')
+    expect(apply(doc, indentListOnTab(scan, name + 1, name + 1)!)).toBe(
+      '```md\n1. one\n\t- name: a\n```',
+    )
+    expect(apply(doc, smartBackspace(scan, one, one)!)).toBe('```md\none\n- name: a\n```')
     expect(apply(doc, continueListOnEnter(scan, name + 1, name + 1)!)).toBe(
       '```md\n1. one\n- name: a\n- \n```',
     )
@@ -1005,14 +1007,21 @@ describe('callout and exit settings', () => {
 
 describe('tab indent (list nesting)', () => {
   it('nests a bullet by inserting a tab at line start, caret follows', () => {
-    const doc = '- item'
+    const doc = '- a\n- item'
     const e = indentListOnTab(scanDoc(doc), doc.length, doc.length)!
-    expect(apply(doc, e)).toBe('\t- item')
+    expect(apply(doc, e)).toBe('- a\n\t- item')
     expect(e.selection).toBe(doc.length + 1)
   })
+  it('holds on the first of its list, where no item stands above to nest under', () => {
+    expect(indentListOnTab(scanDoc('- item'), 6, 6)).toBeNull()
+    expect(indentListOnTab(scanDoc('- a\n\t- b'), 8, 8)).toBeNull()
+    expect(indentListOnTab(scanDoc('- a\n\nplain\n- b'), 15, 15)).toBeNull()
+  })
   it('counts 2 spaces as one level (4 spaces = level 2, still under the cap)', () => {
-    const doc = '    - two'
-    expect(apply(doc, indentListOnTab(scanDoc(doc), doc.length, doc.length)!)).toBe('\t    - two')
+    const doc = '    - one\n    - two'
+    expect(apply(doc, indentListOnTab(scanDoc(doc), doc.length, doc.length)!)).toBe(
+      '    - one\n\t    - two',
+    )
   })
   it('caps at the max nesting level (3 tabs → no further indent)', () => {
     expect(indentListOnTab(scanDoc('\t\t\t- deep'), 9, 9)).toBeNull()
@@ -1047,7 +1056,7 @@ describe('tab indent (list nesting)', () => {
     )
     expect(tab('- a\n- b\n  ```js\n  x\n  ```', 'b')).toBe('- a\n\t- b\n\t  ```js\n\t  x\n\t  ```')
     expect(tab('> - a\n> - b\n> \t- c', 'b')).toBe('> - a\n> \t- b\n> \t\t- c')
-    expect(tab('- a\n  - b\n\t\t- c', 'b')).toBe('- a\n\t  - b\n\t\t\t- c')
+    expect(tab('- a\n  - p\n  - b\n\t\t- c', 'b')).toBe('- a\n  - p\n\t  - b\n\t\t\t- c')
     expect(tab('- a\n- b\n  > q', 'b')).toBe('- a\n\t- b\n\t  > q')
   })
   it('holds where an item it carries stands at the max nesting level', () => {
@@ -1201,9 +1210,9 @@ describe('nested list behavior inside a callout', () => {
     )
   })
   it('Tab indents the inner list after the prefix, not before the `>`', () => {
-    const doc = callout('> - item')
+    const doc = callout('> - a\n> - item')
     expect(apply(doc, indentListOnTab(scanDoc(doc), doc.length, doc.length)!)).toBe(
-      callout('> \t- item'),
+      callout('> - a\n> \t- item'),
     )
   })
   it('backspace deletes the inner marker (de-lists), stepping an indented item out first, and keeps the box', () => {

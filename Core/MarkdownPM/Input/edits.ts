@@ -47,7 +47,13 @@ import {
   readsLists,
   readsListsIn,
 } from '../Engine/detect'
-import { continuedMarker, joinedMarker, siblingBeside, subBlockAt } from '../Engine/listModel'
+import {
+  continuedMarker,
+  joinedMarker,
+  siblingBeside,
+  siblingsAt,
+  subBlockAt,
+} from '../Engine/listModel'
 import type { FormatEdit } from './format'
 import { tokenize } from '../Engine/tokens'
 import { isPaint } from '../Engine/paints'
@@ -195,6 +201,7 @@ function relevel(
   return { changes, selection, relist: true }
 }
 
+/** An item nests under the sibling above it, so the first of its list holds. */
 export function indentListOnTab(
   scan: DocScan,
   selStart: number,
@@ -202,6 +209,7 @@ export function indentListOnTab(
 ): FormatEdit | null {
   const at = listLineAt(scan, selStart, selEnd)
   if (at === null || at.lm.level >= MAX_NESTING_LEVEL) return null
+  if (siblingsAt(scan, at.k).items[0] === at.k) return null
   const f = scan.fences[at.k]
   if (f && fenceBodyStart(`${at.pfx}\t`, f) > at.pfx.length) return null
   return relevel(scan, at, selStart, 0, '\t')

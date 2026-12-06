@@ -114,10 +114,10 @@ describe('the list vocabulary inside a table cell', () => {
   })
 
   it('Tab nests a list item, and still moves on from a cell that has none', async () => {
-    await mountEditor({ initialBody: table('- a') })
+    await mountEditor({ initialBody: table('- a<br>- b') })
     await enterCell()
     await press('Tab')
-    expect(cellSource()).toBe('\t- a')
+    expect(cellSource()).toBe('- a\n\t- b')
     expect(liveColumn()).toBe(0)
 
     await cleanupEditor()
@@ -127,24 +127,31 @@ describe('the list vocabulary inside a table cell', () => {
     expect(liveColumn()).toBe(1)
   })
 
-  it('Tab holds the cell at the deepest level, as Shift-Tab holds it at the shallowest', async () => {
-    await mountEditor({ initialBody: table('- a') })
+  it('Tab holds the cell on an item with none above to nest under, as Shift-Tab holds it at the shallowest', async () => {
+    await mountEditor({ initialBody: table('- a<br>- b') })
     await enterCell()
     for (let i = 0; i < 5; i++) await press('Tab')
-    expect(cellSource()).toBe('\t\t\t- a')
+    expect(cellSource()).toBe('- a\n\t- b')
+    expect(liveColumn()).toBe(0)
+
+    await cleanupEditor()
+    await mountEditor({ initialBody: table('- a') })
+    await enterCell()
+    await press('Tab')
+    expect(cellSource()).toBe('- a')
     expect(liveColumn()).toBe(0)
   })
 
   it('Shift-Tab outdents a nested item and holds the cell at level zero', async () => {
-    await mountEditor({ initialBody: table('- a') })
+    await mountEditor({ initialBody: table('- a<br>- b') })
     await enterCell()
     await press('Tab')
-    expect(cellSource()).toBe('\t- a')
+    expect(cellSource()).toBe('- a\n\t- b')
     await press('Tab', true)
-    expect(cellSource()).toBe('- a')
+    expect(cellSource()).toBe('- a\n- b')
     expect(liveColumn()).toBe(0)
     await press('Tab', true)
-    expect(cellSource()).toBe('- a')
+    expect(cellSource()).toBe('- a\n- b')
     expect(liveColumn()).toBe(0)
   })
 

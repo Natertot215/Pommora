@@ -265,6 +265,7 @@ async function group2(cdp) {
   await keys('C-1', 'Shift-Tab outdents a bullet', '- a\n\t- b', '- b', SHIFT_TAB, '- a\n- b')
   await keys('C-1', 'Shift-Tab outdents a number and recounts', '1. a\n\t1. b\n2. c', '\t1. b', SHIFT_TAB, '1. a\n2. b\n3. c')
   await keys('C-1', 'Tab holds at the nesting cap', '- a\n\t- b\n\t\t- c\n\t\t\t- d', '- d', TAB, '- a\n\t- b\n\t\t- c\n\t\t\t- d')
+  await keys('C-1', 'Tab holds on the first of its list', '- a\n\t- b', '\t- b', TAB, '- a\n\t- b')
   await keys('C-1', 'Tab carries what nests under an item', '- a\n- b\n\t- c', '- b', TAB, '- a\n\t- b\n\t\t- c')
   await keys('C-1', 'Shift-Tab carries what nests under an item', '- a\n\t- b\n\t\t- c', '\t- b', SHIFT_TAB, '- a\n- b\n\t- c')
   await keys('C-1', 'Tab holds where an item it carries stands at the cap', '- a\n- b\n\t- c\n\t\t- d\n\t\t\t- e', '- b', TAB, '- a\n- b\n\t- c\n\t\t- d\n\t\t\t- e')
