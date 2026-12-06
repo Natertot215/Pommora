@@ -14,6 +14,7 @@ import {
   inCodeNear,
   inlineRange,
   leadOf,
+  markerIn,
   spanAt,
   type DocScan,
 } from '../Engine/docScan'
@@ -26,7 +27,9 @@ import {
   lineIndexAt,
   lineStartAt,
   lineEndAt,
+  quoteDepthOf,
   quotePrefix,
+  quotePrefixWidth,
   type Span,
   type TextEdit,
 } from '../Engine/markdownCode'
@@ -34,6 +37,7 @@ import {
   isBlank,
   MAX_NESTING_LEVEL,
   indentLevel,
+  indentWidth,
   calloutHeadPrefixLen,
   headingParts,
   fenceBodyStart,
@@ -43,7 +47,8 @@ import {
   readsLists,
   readsListsIn,
 } from '../Engine/detect'
-import { continuedMarker, joinedMarker, siblingBeside } from '../Engine/listModel'
+import { continuedMarker, joinedMarker, siblingBeside, subBlockAt } from '../Engine/listModel'
+import type { FormatEdit } from './format'
 import { tokenize } from '../Engine/tokens'
 import { isPaint } from '../Engine/paints'
 
@@ -148,33 +153,53 @@ export function shiftEnterEdit(scan: DocScan, selStart: number, selEnd: number):
   return { from: selStart, to: selEnd, insert, selection: selStart + insert.length }
 }
 
-/** An item's indent, its first `cut` characters giving way to `add`. One that reaches another level takes the marker of the list it joins there, read from the sibling above it before the one below, and the caret keeps its place in the words. */
+/** An item's level change, with what nests under it: the item's indent gives its first `cut` characters way to `add`, and each line beneath takes `add` or gives up the shortest run of its own indent worth the levels the item dropped, so all of it moves by the item's change. A nest holds where an item it carries stands at the deepest level. One that reaches another level takes the marker of the list it joins there, read from the sibling above it before the one below, and the caret keeps its place in the words. */
 function relevel(
   scan: DocScan,
   { k, ls, line, pfx, lm }: ListLine,
   selStart: number,
   cut: number,
   add: string,
-): Edit {
+): FormatEdit | null {
   const from = ls + pfx.length
-  const selection = Math.max(from, selStart + add.length - cut)
+  const kept = Math.max(from, selStart + add.length - cut)
   const indent = add + line.slice(pfx.length + cut, lm.markerStart)
   const level = indentLevel(indent)
   const near = level === lm.level ? undefined : siblingBeside(scan, k, level)
   const marker = near === undefined ? null : joinedMarker(scan, k, near)
-  if (marker === null) return { from, to: from + cut, insert: add, selection, relist: true }
-  const insert = indent + marker
-  const grown = marker.length - (lm.contentStart - lm.markerStart)
-  return {
-    from,
-    to: ls + lm.contentStart,
-    insert,
-    selection: Math.max(from + insert.length, selection + grown),
-    relist: true,
+  const changes: TextEdit[] = [
+    marker === null
+      ? { from, to: from + cut, insert: add }
+      : { from, to: ls + lm.contentStart, insert: indent + marker },
+  ]
+  const f = scan.fences[k]
+  const depth = quoteDepthOf(line)
+  const last = lineIndexAt(scan, subBlockAt(scan, ls).to)
+  for (let j = k + 1; j <= last; j++) {
+    if (add && (markerIn(scan, j, f?.from)?.level ?? 0) >= MAX_NESTING_LEVEL) return null
+    const text = scan.lines[j]
+    const lead = f ? leadOf(scan, j).length : quotePrefixWidth(text, depth)
+    const own = text.slice(lead, lead + indentWidth(text.slice(lead)))
+    let run = 0
+    while (run < own.length && indentLevel(own.slice(0, run)) < lm.level - level) run++
+    const at = scan.lineStarts[j] + lead
+    if (add || run) changes.push({ from: at, to: at + run, insert: add })
   }
+  const selection =
+    marker === null
+      ? kept
+      : Math.max(
+          from + indent.length + marker.length,
+          kept + marker.length - (lm.contentStart - lm.markerStart),
+        )
+  return { changes, selection, relist: true }
 }
 
-export function indentListOnTab(scan: DocScan, selStart: number, selEnd: number): Edit | null {
+export function indentListOnTab(
+  scan: DocScan,
+  selStart: number,
+  selEnd: number,
+): FormatEdit | null {
   const at = listLineAt(scan, selStart, selEnd)
   if (at === null || at.lm.level >= MAX_NESTING_LEVEL) return null
   const f = scan.fences[at.k]
@@ -182,23 +207,26 @@ export function indentListOnTab(scan: DocScan, selStart: number, selEnd: number)
   return relevel(scan, at, selStart, 0, '\t')
 }
 
-/** An item stepping out a level: its indent gives up a tab, or up to two spaces. */
-function outdent(scan: DocScan, at: ListLine, selStart: number): Edit | null {
-  const width = /^(?:\t| {1,2})/.exec(at.line.slice(at.pfx.length))?.[0].length
-  return width === undefined ? null : relevel(scan, at, selStart, width, '')
+/** An item stepping out a level: its indent is cut back to the width the level above reads, so none of an odd indent is left behind. */
+function outdent(scan: DocScan, at: ListLine, selStart: number): FormatEdit | null {
+  const indent = at.line.slice(at.pfx.length, at.lm.markerStart)
+  const level = Math.max(at.lm.level - 1, 0)
+  let cut = indent.length
+  while (indentLevel(indent.slice(cut)) < level) cut--
+  return cut === 0 ? null : relevel(scan, at, selStart, cut, '')
 }
 
 export function outdentListOnShiftTab(
   scan: DocScan,
   selStart: number,
   selEnd: number,
-): Edit | null {
+): FormatEdit | null {
   const at = listLineAt(scan, selStart, selEnd)
   return at && outdent(scan, at, selStart)
 }
 
 /** What a Backspace takes of an item's marker, the marker being one unit. An indented item steps out a level from a caret anywhere on its marker, as Shift+Tab moves it, and the caret rests at its words; an outermost one loses its marker to a caret past its first character, leaving no stray space or half a box. */
-function takeMarker(scan: DocScan, at: ListLine, selStart: number): Edit | null {
+function takeMarker(scan: DocScan, at: ListLine, selStart: number): Edit | FormatEdit | null {
   const { ls, pfx, lm } = at
   const start = ls + lm.markerStart
   const end = ls + lm.contentStart
@@ -222,7 +250,11 @@ export function marginSign(scan: DocScan, seat: number, text: string): Edit | nu
   }
 }
 
-export function smartBackspace(scan: DocScan, selStart: number, selEnd: number): Edit | null {
+export function smartBackspace(
+  scan: DocScan,
+  selStart: number,
+  selEnd: number,
+): Edit | FormatEdit | null {
   if (selStart !== selEnd) return null
   const k = lineIndexAt(scan, selStart)
   const ls = scan.lineStarts[k]

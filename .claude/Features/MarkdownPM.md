@@ -85,7 +85,7 @@ A codeblock is a fenced block set in the mono family over a neutral fill, which 
 
 A handful of rewrites fire as you type, implemented in `Input/` as a high-precedence keymap and an input handler: each fires as one atomic transaction, and each is prefix-aware, so a list inside a blockquote behaves exactly like one at the top level. They only ever respond to keystrokes — pasted text is left as it was.
 
-- **List continuation** — Enter continues a list, Tab indents (to a cap), Shift+Tab outdents, and `-[]` canonicalizes to `- [ ]`.
+- **List continuation** — Enter continues a list, Tab indents an item with what nests under it (to a cap), Shift+Tab outdents them, and `-[]` canonicalizes to `- [ ]`.
 - **Callout shorthand** — `||` becomes `> [!callout] `.
 - **Sections and bullets** — `##` becomes `§` away from a line's start, where it opens a heading, and a spaced ` ^ ` following text on the line becomes `•`. Bracket content, a citation's label included, and a link's label and destination stay literal.
 - **Auto-pairing** — Round, square, and curly brackets, the single emphasis and code markers, and quotes pair when the caret has whitespace, a line edge, or existing pair syntax on both sides, so nothing pairs against a character. Paired syntax types over its closing on enter, and doubled emphasis promotes to the stronger form rather than pairing again. A backtick pairs once, so three typed at a line's start are the fence being written. Backspace inside an empty pair removes both halves.

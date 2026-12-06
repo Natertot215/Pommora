@@ -45,6 +45,7 @@ import {
   type Edit,
 } from './edits'
 import { applyEdit } from './applyEdit'
+import type { FormatEdit } from './format'
 import { fenceAt, lineEndOf, lineIndexAt, lineOffsetsOf } from '../Engine/markdownCode'
 import { shownEnd } from '../Links/linkEdit'
 import { embedTileRanges } from '../Embeds/embedWidget'
@@ -59,14 +60,14 @@ import { editorHost } from '../api'
 
 const settingsOf = (view: EditorView) => view.state.facet(editorHost).settings()
 
-const apply = (view: EditorView, edit: Edit | null): boolean =>
+const apply = (view: EditorView, edit: Edit | FormatEdit | null): boolean =>
   applyEdit(view, edit, { scrollIntoView: true })
 
 const onItem = (scan: DocScan, at: number): boolean => scan.markers[lineIndexAt(scan, at)] !== null
 
 // From a caret on an item, Tab and ⌘], and Shift-Tab and ⌘[, are the list's, holding at either end; over a range or off an item the key is the surface's.
 const nest =
-  (transform: (scan: DocScan, selStart: number, selEnd: number) => Edit | null) =>
+  (transform: (scan: DocScan, selStart: number, selEnd: number) => FormatEdit | null) =>
   (view: EditorView): boolean => {
     const s = view.state.selection.main
     const scan = docScan(view.state)

@@ -30,8 +30,10 @@ import {
   type Edit,
 } from './edits'
 import { editEvent, landEdit } from './listRenumber'
+import type { FormatEdit } from './format'
 
-const apply = (doc: string, e: Edit): string => landEdit(doc, [e], editEvent(e), 'page')
+const apply = (doc: string, e: Edit | FormatEdit): string =>
+  landEdit(doc, 'changes' in e ? e.changes : [e], editEvent(e), 'page')
 
 describe('list continuation (Enter)', () => {
   it('continues a bullet, preserving indent', () => {
@@ -150,10 +152,30 @@ describe('list outdent (Shift+Tab)', () => {
       '- [ ] a\n- x',
     )
   })
+  it('cuts an odd indent back to the level above, leaving none of it', () => {
+    const out = (doc: string): string =>
+      apply(doc, outdentListOnShiftTab(scanDoc(doc), doc.length, doc.length)!)
+    expect(out('- a\n   - b')).toBe('- a\n- b')
+    expect(out('- a\n \t- b')).toBe('- a\n- b')
+    expect(out('\t\t\t\t- d')).toBe('\t\t- d')
+  })
+  it('carries what nests under the item, each line by a level of its own indent', () => {
+    const out = (doc: string, word: string): string => {
+      const pos = doc.indexOf(word)
+      return apply(doc, outdentListOnShiftTab(scanDoc(doc), pos, pos)!)
+    }
+    expect(out('- a\n\t- b\n\t\t- c\n\t- d', 'b')).toBe('- a\n- b\n\t- c\n\t- d')
+    expect(out('- a\n   - b\n     - c', 'b')).toBe('- a\n- b\n   - c')
+    expect(out('- a\n\t- b\n\t  ```js\n\t  x\n\t  ```', 'b')).toBe('- a\n- b\n  ```js\n  x\n  ```')
+    expect(out('> - a\n> \t- b\n> \t\t- c', 'b')).toBe('> - a\n> - b\n> \t- c')
+    expect(out('- a\n  - b\n\t  - c', 'b')).toBe('- a\n- b\n  - c')
+    expect(out('- a\n  - b\n\t\t- c', 'b')).toBe('- a\n- b\n\t- c')
+    expect(out(' - a\n  - b', 'a')).toBe('- a\n  - b')
+  })
 })
 
 describe('smart backspace (whole marker, all markers)', () => {
-  const atContentStart = (doc: string, marker: string): Edit | null => {
+  const atContentStart = (doc: string, marker: string): Edit | FormatEdit | null => {
     const cs = doc.indexOf(marker) + marker.length
     return smartBackspace(scanDoc(doc), cs, cs)
   }
@@ -193,6 +215,8 @@ describe('smart backspace (whole marker, all markers)', () => {
     expect(at(worded, worded.indexOf('\t') + 2)).toBe('- [x] a\n- [ ] kid')
     const deep = '- a\n\t- b\n\t\t- c'
     expect(at(deep, deep.indexOf('c'))).toBe('- a\n\t- b\n\t- c')
+    const held = '- a\n\t- [ ] b\n\t\t- c\n\t- [ ] d'
+    expect(at(held, held.indexOf('b'))).toBe('- a\n- b\n\t- c\n\t- [ ] d')
     expect(at('para\n\n\t- b', 9)).toBe('para\n\n- b')
     expect(at('para\n\n- b', 8)).toBe('para\n\nb')
   })
@@ -997,12 +1021,12 @@ describe('tab indent (list nesting)', () => {
     expect(indentListOnTab(scanDoc('plain text'), 5, 5)).toBeNull()
     expect(indentListOnTab(scanDoc('- item'), 2, 4)).toBeNull()
   })
-  it('takes the marker of the list it joins, from the item above before the one below', () => {
+  it('takes the marker of the list it joins, read past what nests under it', () => {
     const first = '- [x] a\n- [ ] \n\t- kid'
     const caret = first.indexOf('\n\t')
     const e = indentListOnTab(scanDoc(first), caret, caret)!
-    expect(apply(first, e)).toBe('- [x] a\n\t- \n\t- kid')
-    expect(e.selection).toBe('- [x] a\n\t- '.length)
+    expect(apply(first, e)).toBe('- [x] a\n\t- [ ] \n\t\t- kid')
+    expect(e.selection).toBe('- [x] a\n\t- [ ] '.length)
     const last = '- a\n\t+ kid\n- [x] done'
     expect(apply(last, indentListOnTab(scanDoc(last), last.length, last.length)!)).toBe(
       '- a\n\t+ kid\n\t+ done',
@@ -1010,8 +1034,28 @@ describe('tab indent (list nesting)', () => {
     const between = '- a\n\t→ up\n- b\n\t- [ ] down'
     const b = between.indexOf('b')
     expect(apply(between, indentListOnTab(scanDoc(between), b, b)!)).toBe(
-      '- a\n\t→ up\n\t→ b\n\t- [ ] down',
+      '- a\n\t→ up\n\t→ b\n\t\t- [ ] down',
     )
+  })
+  it('carries what nests under the item, each line a level deeper', () => {
+    const tab = (doc: string, word: string): string => {
+      const pos = doc.indexOf(word)
+      return apply(doc, indentListOnTab(scanDoc(doc), pos, pos)!)
+    }
+    expect(tab('- a\n- b\n  wrapped\n\t- c\n- d', 'b')).toBe(
+      '- a\n\t- b\n\t  wrapped\n\t\t- c\n- d',
+    )
+    expect(tab('- a\n- b\n  ```js\n  x\n  ```', 'b')).toBe('- a\n\t- b\n\t  ```js\n\t  x\n\t  ```')
+    expect(tab('> - a\n> - b\n> \t- c', 'b')).toBe('> - a\n> \t- b\n> \t\t- c')
+    expect(tab('- a\n  - b\n\t\t- c', 'b')).toBe('- a\n\t  - b\n\t\t\t- c')
+    expect(tab('- a\n- b\n  > q', 'b')).toBe('- a\n\t- b\n\t  > q')
+  })
+  it('holds where an item it carries stands at the max nesting level', () => {
+    const doc = '- a\n- b\n\t- c\n\t\t- d\n\t\t\t- e'
+    const b = doc.indexOf('b')
+    expect(indentListOnTab(scanDoc(doc), b, b)).toBeNull()
+    const c = doc.indexOf('c')
+    expect(indentListOnTab(scanDoc(doc), c, c)).toBeNull()
   })
   it('keeps its marker alone at its new level, and its check among tasks', () => {
     const alone = '- a\n- [x] b'

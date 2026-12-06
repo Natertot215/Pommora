@@ -150,9 +150,7 @@ describe('continueBlockquoteOnEnter — empty quote line exits', () => {
 describe('outdentListOnShiftTab', () => {
   it('removes one indent level', () => {
     expect(outdentListOnShiftTab(scanDoc('\t- item'), 4, 4)).toEqual({
-      from: 0,
-      to: 1,
-      insert: '',
+      changes: [{ from: 0, to: 1, insert: '' }],
       selection: 3,
       relist: true,
     })

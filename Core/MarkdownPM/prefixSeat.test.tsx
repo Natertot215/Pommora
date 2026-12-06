@@ -221,6 +221,32 @@ describe('⌘] and ⌘[ on an item', () => {
   })
 })
 
+describe('a level change on a page', () => {
+  it('carries what nests under the item, a fence and a callout\u2019s list included, and steps back out', async () => {
+    for (const [doc, word, nested] of [
+      [
+        '- a\n- b\n  ```js\n  x\n  ```\n\t- c\n- d',
+        'b',
+        '- a\n\t- b\n\t  ```js\n\t  x\n\t  ```\n\t\t- c\n- d',
+      ],
+      ['> [!note] Head\n> - a\n> - b\n> \t- c', 'b', '> [!note] Head\n> - a\n> \t- b\n> \t\t- c'],
+    ]) {
+      const view = await open(doc, doc.indexOf(word))
+      await press(view, 'Tab')
+      expect(view.state.doc.toString()).toBe(nested)
+      await press(view, 'Tab', { shiftKey: true })
+      expect(view.state.doc.toString()).toBe(doc)
+      await cleanupEditor()
+    }
+  })
+  it('Backspace steps an item out with what nests under it', async () => {
+    const doc = '1. a\n\t- b\n\t\t1. x\n\t- c'
+    const view = await open(doc, doc.indexOf('b'))
+    await press(view, 'Backspace')
+    expect(view.state.doc.toString()).toBe('1. a\n2. b\n\t1. x\n\t- c')
+  })
+})
+
 describe('Backspace on a page', () => {
   it('a marker Backspace on a page lands as a delete', async () => {
     const view = await open('- ', 2)

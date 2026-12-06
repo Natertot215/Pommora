@@ -78,7 +78,7 @@ Every key and typed row is one stroke at a caret, asserted against the text it w
 | Enter inside an item, on an empty item | ` ```md ` | Enter | the item splits; an empty item continues, as on a page | C-1 |
 | `> x` | ` ```md ` | Enter | a plain line | C-1 |
 | `- a` | ` ```md ` | Shift-Enter | a plain line | C-1 |
-| Bullets and numbers | ` ```md ` | Tab, Shift-Tab | nest and outdent, numbers recounting; the cap holds | C-1 |
+| Bullets and numbers | ` ```md ` | Tab, Shift-Tab | nest and outdent with what nests under the item, numbers recounting; the cap holds | C-1 |
 | An empty item, a nested one, `12\|. a` | ` ```md ` | Backspace | clears; steps out a level; takes the marker | C-1 |
 | `- a\|` over `- b` | ` ```md ` | Delete | joins raw | C-1 |
 | A whole line | ` ```md ` | select, Backspace | the run closes up | C-1 |

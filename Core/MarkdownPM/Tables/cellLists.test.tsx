@@ -148,6 +148,18 @@ describe('the list vocabulary inside a table cell', () => {
     expect(liveColumn()).toBe(0)
   })
 
+  it('Tab and Shift-Tab carry what nests under an item', async () => {
+    await mountEditor({ initialBody: table('- a<br>- b<br>\t- c') })
+    await enterCell()
+    await act(async () => {
+      liveCell().view.dispatch({ selection: { anchor: '- a\n- '.length } })
+    })
+    await press('Tab')
+    expect(cellSource()).toBe('- a\n\t- b\n\t\t- c')
+    await press('Tab', true)
+    expect(cellSource()).toBe('- a\n- b\n\t- c')
+  })
+
   it('Backspace strips the whole marker instead of eating one character', async () => {
     await mountEditor({ initialBody: table('- a') })
     await enterCell()

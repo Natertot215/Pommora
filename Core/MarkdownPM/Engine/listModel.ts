@@ -88,11 +88,11 @@ export function siblingsAt(
   return { items, last }
 }
 
-/** The item line `i` stands beside at `level`: the sibling above it, else the one below. */
+/** The item line `i` stands beside at `level`: the sibling above it, else, stepping out, the one below. Nesting, what stands below at that level is its own. */
 export function siblingBeside(scan: DocScan, i: number, level: number): number | undefined {
   const { items } = siblingsAt(scan, i, level)
   const n = items.indexOf(i)
-  return items[n - 1] ?? items[n + 1]
+  return items[n - 1] ?? (level < scan.markers[i]!.level ? items[n + 1] : undefined)
 }
 
 /** The marker Enter writes below `line`'s item: its own as written, a task's box emptied. The renumber filter counts a sequenced one. */

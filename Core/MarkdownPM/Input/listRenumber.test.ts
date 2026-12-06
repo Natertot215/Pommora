@@ -11,7 +11,7 @@ import {
 } from '@codemirror/commands'
 import { EditorState, type StateCommand, type Transaction } from '@codemirror/state'
 import { editEvent, landEdit, listRenumber } from './listRenumber'
-import { scanDoc } from '../Engine/docScan'
+import { type DocScan, scanDoc } from '../Engine/docScan'
 import {
   continueListOnEnter,
   indentListOnTab,
@@ -19,7 +19,7 @@ import {
   smartBackspace,
   type Edit,
 } from './edits'
-import { setList } from './format'
+import { type FormatEdit, setList } from './format'
 
 const del = (doc: string, from: number, to: number, userEvent = 'delete'): string =>
   EditorState.create({ doc, extensions: [listRenumber] })
@@ -88,10 +88,13 @@ describe('a line deletion closes the gap', () => {
   })
 })
 
-const land = (doc: string, e: Edit | null): string =>
-  landEdit(doc, e ? [e] : [], editEvent(e ?? {}), 'page')
-const at = (doc: string, pos: number, t: typeof indentListOnTab): string =>
-  land(doc, t(scanDoc(doc), pos, pos))
+const land = (doc: string, e: Edit | FormatEdit | null, plain?: string): string =>
+  landEdit(doc, !e ? [] : 'changes' in e ? e.changes : [e], editEvent(e ?? {}, plain), 'page')
+const at = (
+  doc: string,
+  pos: number,
+  t: (scan: DocScan, from: number, to: number) => Edit | FormatEdit | null,
+): string => land(doc, t(scanDoc(doc), pos, pos))
 
 describe('an edit landed in a cell', () => {
   it('recounts a run between fence-shaped lines, which a cell reads as lines', () => {
@@ -155,6 +158,11 @@ describe('a level change recounts the run it joined and the run it left', () => 
       'A. a\nB. b\n\tA. c\nC. d',
     )
   })
+  it('an outdented item\u2019s run and the siblings it now holds count as one', () => {
+    expect(at('1. a\n\t1. b\n\t\t1. x\n\t2. c', 8, outdentListOnShiftTab)).toBe(
+      '1. a\n2. b\n\t1. x\n\t2. c',
+    )
+  })
   it('an outdented item takes its place in a run that starts past 1', () => {
     expect(at('5. a\n\t1. b\n6. c', 6, outdentListOnShiftTab)).toBe('5. a\n6. b\n7. c')
   })
@@ -172,9 +180,8 @@ describe('a level change recounts the run it joined and the run it left', () => 
     expect(landEdit(doc, e.changes, editEvent(e), 'page')).toBe(
       '- p\n\t1. a\n\t- b\n\t\t- kid\n\t1. c',
     )
-    const out = smartBackspace(scanDoc(doc), b, b)!
-    expect(landEdit(doc, [out], editEvent(out, 'delete'), 'page')).toBe(
-      '- p\n\t1. a\n- b\n\t\t- kid\n\t1. c',
+    expect(land(doc, smartBackspace(scanDoc(doc), b, b), 'delete')).toBe(
+      '- p\n\t1. a\n- b\n\t- kid\n\t1. c',
     )
     const apart = '- p\n\t1. a\n\n\t2. b\n\t3. c'
     const a = apart.indexOf('a')
